@@ -1,0 +1,16 @@
+[Unit]
+Description=VictoriaMetrics Ingestion Component
+After=network.target vmstorage.service
+
+[Service]
+Type=simple
+User=victoriametrics
+Group=victoriametrics
+ExecStart=/usr/local/bin/vminsert-prod \
+  -storageNode=localhost:8400,{{ peer_ip }}:8400 \
+  -httpListenAddr=:8480
+Restart=on-failure
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

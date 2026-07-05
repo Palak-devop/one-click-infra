@@ -1,0 +1,6 @@
+---
+- name: Configure App Servers (Grafana + VictoriaMetrics Cluster + S3 Backup)
+  hosts: app_servers
+  become: yes
+  roles:
+    - app_server

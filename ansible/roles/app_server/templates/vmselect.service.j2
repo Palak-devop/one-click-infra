@@ -1,0 +1,16 @@
+[Unit]
+Description=VictoriaMetrics Querying Component
+After=network.target vmstorage.service
+
+[Service]
+Type=simple
+User=victoriametrics
+Group=victoriametrics
+ExecStart=/usr/local/bin/vmselect-prod \
+  -storageNode=localhost:8401,{{ peer_ip }}:8401 \
+  -httpListenAddr=:8481
+Restart=on-failure
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

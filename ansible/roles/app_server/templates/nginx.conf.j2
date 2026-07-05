@@ -1,0 +1,36 @@
+server {
+    listen 8428 default_server;
+    listen [::]:8428 default_server;
+
+    server_name _;
+
+    # Default fallback routes to query engine (vmselect)
+    location / {
+        proxy_pass http://127.0.0.1:8481;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 60s;
+    }
+
+    # Route write/ingestion requests to vminsert
+    location ~* /(insert|api/v1/write|api/v1/import) {
+        proxy_pass http://127.0.0.1:8480;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 60s;
+    }
+
+    # Route query/read requests to vmselect
+    location ~* /(select|api/v1/query|api/v1/query_range|api/v1/label|api/v1/labels|api/v1/series|api/v1/export) {
+        proxy_pass http://127.0.0.1:8481;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 60s;
+    }
+}

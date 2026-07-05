@@ -1,0 +1,55 @@
+#!/bin/bash
+set -eo pipefail
+
+# VictoriaMetrics Restore Script
+# Restores vmstorage data from AWS S3.
+
+BUCKET_NAME="{{ s3_bucket_name }}"
+INSTANCE_ID=$(curl -s http://169.254.169.254/latest/meta-data/instance-id || echo "{{ inventory_hostname }}")
+BACKUP_TAG="${1:-latest}" # Default to 'latest' if no argument is passed
+SOURCE="s3://${BUCKET_NAME}/${INSTANCE_ID}/${BACKUP_TAG}"
+
+echo "=================================================="
+echo "WARNING: This will overwrite local VictoriaMetrics data!"
+echo "Restoring from: ${SOURCE}"
+echo "=================================================="
+
+# Check if running as root
+if [ "$EUID" -ne 0 ]; then
+  echo "Please run as root (sudo)"
+  exit 1
+fi
+
+# Stop services
+echo "Stopping VictoriaMetrics services..."
+systemctl stop vminsert vmselect vmstorage
+
+# Backup existing data locally just in case
+BACKUP_DIR="/var/lib/vmstorage.bak.$(date +%s)"
+if [ -d "/var/lib/vmstorage" ]; then
+  echo "Moving current data to ${BACKUP_DIR}..."
+  mv /var/lib/vmstorage "${BACKUP_DIR}"
+fi
+
+# Recreate empty directory
+mkdir -p /var/lib/vmstorage
+chown victoriametrics:victoriametrics /var/lib/vmstorage
+
+# Run vmrestore
+echo "Running vmrestore..."
+/usr/local/bin/vmrestore \
+  -src="${SOURCE}" \
+  -storageDataPath=/var/lib/vmstorage
+
+# Ensure correct permissions
+echo "Setting permissions..."
+chown -R victoriametrics:victoriametrics /var/lib/vmstorage
+chmod 755 /var/lib/vmstorage
+
+# Start services
+echo "Restarting VictoriaMetrics services..."
+systemctl start vmstorage vmselect vminsert
+
+echo "=================================================="
+echo "Restore operation completed successfully!"
+echo "=================================================="

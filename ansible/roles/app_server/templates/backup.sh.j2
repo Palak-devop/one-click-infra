@@ -1,0 +1,29 @@
+#!/bin/bash
+set -eo pipefail
+
+# VictoriaMetrics Backup Script
+# Backs up the local vmstorage data to AWS S3 bucket.
+
+BUCKET_NAME="{{ s3_bucket_name }}"
+INSTANCE_ID=$(curl -s http://169.254.169.254/latest/meta-data/instance-id || echo "{{ inventory_hostname }}")
+TIMESTAMP=$(date +"%Y%m%d-%H%M%S")
+DESTINATION="s3://${BUCKET_NAME}/${INSTANCE_ID}/${TIMESTAMP}"
+LATEST_DESTINATION="s3://${BUCKET_NAME}/${INSTANCE_ID}/latest"
+
+echo "=================================================="
+echo "Starting VictoriaMetrics backup at $(date)"
+echo "Destination: ${DESTINATION}"
+echo "=================================================="
+
+# Run vmbackup
+/usr/local/bin/vmbackup \
+  -storageDataPath=/var/lib/vmstorage \
+  -dst="${DESTINATION}"
+
+# Create/Update 'latest' symlink/folder on S3
+echo "Updating latest backup reference..."
+/usr/local/bin/vmbackup \
+  -storageDataPath=/var/lib/vmstorage \
+  -dst="${LATEST_DESTINATION}"
+
+echo "Backup completed successfully at $(date)!"
